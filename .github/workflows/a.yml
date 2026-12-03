@@ -107,12 +107,15 @@ jobs:
         id: s8
         if: steps.s1.outputs.stop == ''
         env:
+          APP: ${{ steps.app.outputs.app-slug }}
           BRANCH: ${{ steps.s4.outputs.branch }}
           FILES: ${{ steps.s4.outputs.files }}
           TITLE: ${{ steps.s4.outputs.title }}
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          bot="${APP}[bot]"
+          bot_id=$(gh api "/users/$bot" --jq .id)
+          git config user.name "$bot"
+          git config user.email "$bot_id+$bot@users.noreply.github.com"
           git checkout -B "$BRANCH"
           read -ra files <<< "$FILES"
           git add -A -- "${files[@]}"
