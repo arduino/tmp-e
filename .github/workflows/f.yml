@@ -1,0 +1,27 @@
+# SPDX-FileCopyrightText: Copyright (C) Arduino s.r.l. and/or its affiliated companies
+#
+# SPDX-License-Identifier: MPL-2.0
+
+name: F
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: s1
+        run: python3 .github/scripts/g.py
+
+      - name: s2
+        env:
+          WHO: ${{ github.event.pull_request.user.login }}
+          BY: ${{ github.actor }}
+          REF: ${{ github.event.pull_request.head.ref }}
+        run: echo "- pr by $WHO, run by $BY, \`$REF\`" >> "$GITHUB_STEP_SUMMARY"
