@@ -1,0 +1,43 @@
+# SPDX-FileCopyrightText: Copyright (C) Arduino s.r.l. and/or its affiliated companies
+#
+# SPDX-License-Identifier: MPL-2.0
+
+name: C
+
+on:
+  pull_request:
+    types: [closed]
+
+permissions: {}
+
+jobs:
+  run:
+    if: >
+      github.event.pull_request.merged == false &&
+      (startsWith(github.event.pull_request.head.ref, 'a/') || startsWith(github.event.pull_request.head.ref, 'b/'))
+    runs-on: ubuntu-latest
+    env:
+      REF: ${{ github.event.pull_request.head.ref }}
+      PR: ${{ github.event.pull_request.number }}
+      WHO: ${{ github.event.sender.login }}
+    steps:
+      - name: t1
+        id: app
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        with:
+          client-id: ${{ vars.C }}
+          private-key: ${{ secrets.K }}
+          permission-issues: write
+
+      - name: t2
+        env:
+          T: ${{ steps.app.outputs.token }}
+        run: echo "GH_TOKEN=$T" >> "$GITHUB_ENV"
+
+      - name: s1
+        run: |
+          i=${REF#*/}; i=${i%%-*}
+          state=$(gh issue view "$i" --repo "$GITHUB_REPOSITORY" --json state --jq .state 2>/dev/null || echo "")
+          if [ "$state" = "OPEN" ]; then
+            gh issue close "$i" --repo "$GITHUB_REPOSITORY" --reason "not planned" --comment "#$PR ✖ @$WHO"
+          fi

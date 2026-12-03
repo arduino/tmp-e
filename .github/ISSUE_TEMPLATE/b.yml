@@ -1,0 +1,10 @@
+name: BBB
+description: BBB
+labels: [b]
+body:
+  - type: input
+    id: id
+    attributes:
+      label: ID
+    validations:
+      required: true

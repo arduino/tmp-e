@@ -1,0 +1,63 @@
+# SPDX-FileCopyrightText: Copyright (C) Arduino s.r.l. and/or its affiliated companies
+#
+# SPDX-License-Identifier: MPL-2.0
+
+name: E
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "d/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  p:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      ok: ${{ steps.s1.outputs.ok }}
+    steps:
+      - name: s1
+        id: s1
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.sha }}
+        run: |
+          ref=$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA/pulls" \
+            --jq '[.[] | select(.merged_at != null and .base.ref == "main")][0].head.ref // ""')
+          case "$ref" in
+            a/*|b/*) ok=true ;;
+            *) ok=false ;;
+          esac
+          echo "${ref:-none}: $ok"
+          echo "ok=$ok" >> "$GITHUB_OUTPUT"
+
+  run:
+    needs: p
+    if: >-
+      !cancelled() && (github.event_name == 'workflow_dispatch'
+      || (needs.p.result == 'success' && needs.p.outputs.ok == 'true'))
+    concurrency:
+      group: e
+      cancel-in-progress: true
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: s1
+        run: python3 .github/scripts/g.py > "$RUNNER_TEMP/e.json"
+
+      - name: s2
+        run: |
+          {
+            echo '```json'
+            cat "$RUNNER_TEMP/e.json"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

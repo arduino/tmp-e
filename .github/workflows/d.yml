@@ -1,0 +1,47 @@
+# SPDX-FileCopyrightText: Copyright (C) Arduino s.r.l. and/or its affiliated companies
+#
+# SPDX-License-Identifier: MPL-2.0
+
+name: D
+
+on: status
+
+permissions: {}
+
+jobs:
+  run:
+    if: github.event.context == 'license/cla' && github.event.state == 'success'
+    runs-on: ubuntu-latest
+    env:
+      SHA: ${{ github.event.sha }}
+      REFS: ${{ toJSON(github.event.branches.*.name) }}
+    steps:
+      - name: t1
+        id: app
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        with:
+          client-id: ${{ vars.C }}
+          private-key: ${{ secrets.K }}
+          permission-issues: write
+          permission-pull-requests: read
+
+      - name: t2
+        env:
+          T: ${{ steps.app.outputs.token }}
+        run: echo "GH_TOKEN=$T" >> "$GITHUB_ENV"
+
+      - name: s1
+        run: |
+          for ref in $(jq -r '.[]' <<< "$REFS"); do
+            [[ "$ref" =~ ^[ab]/([0-9]+)- ]] || continue
+            i=${BASH_REMATCH[1]}
+            pr=$(gh pr list --repo "$GITHUB_REPOSITORY" --state open --head "$ref" --json number,headRefOid --jq ".[] | select(.headRefOid == \"$SHA\") | .number" | head -n 1)
+            [ -n "$pr" ] || continue
+            gh issue view "$i" --repo "$GITHUB_REPOSITORY" --json state,comments > "$RUNNER_TEMP/i.json" 2>/dev/null || continue
+            [ "$(jq -r .state "$RUNNER_TEMP/i.json")" = "OPEN" ] || continue
+            asked=$(jq --arg m "<!-- p:$pr -->" '[.comments[] | select(.body | contains($m))] | length' "$RUNNER_TEMP/i.json")
+            told=$(jq --arg m "<!-- d:$pr -->" '[.comments[] | select(.body | contains($m))] | length' "$RUNNER_TEMP/i.json")
+            if [ "$asked" = "0" ] || [ "$told" != "0" ]; then continue; fi
+            printf '✅ 📝 → 👀 #%s\n\n<!-- d:%s -->\n' "$pr" "$pr" > "$RUNNER_TEMP/d.md"
+            gh issue comment "$i" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/d.md"
+          done
